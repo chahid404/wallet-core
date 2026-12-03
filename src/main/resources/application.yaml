@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: wallet-core
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/walletcore}
+    username: ${DB_USER:walletcore}
+    password: ${DB_PASSWORD:walletcore}

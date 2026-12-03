@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: walletcore
+      POSTGRES_USER: walletcore
+      POSTGRES_PASSWORD: walletcore
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U walletcore -d walletcore"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
