@@ -53,6 +53,9 @@ declare
 begin
   if tg_table_name = 'ledger_entry' then
     tx := new.transaction_id;
+    if not exists (select 1 from ledger_transaction where id = tx and xmin = pg_current_xact_id()::xid) then
+      raise exception 'ledger transaction % is sealed', tx using errcode = 'restrict_violation';
+    end if;
   else
     tx := new.id;
   end if;

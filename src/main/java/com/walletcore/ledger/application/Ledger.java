@@ -7,11 +7,13 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import io.micrometer.core.annotation.Timed;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.walletcore.ledger.domain.InsufficientFundsException;
+import com.walletcore.ledger.domain.LedgerEntry;
 import com.walletcore.ledger.domain.Money;
 import com.walletcore.ledger.domain.Posting;
 import com.walletcore.ledger.infrastructure.LedgerRepository;
@@ -42,6 +44,11 @@ public class Ledger {
         return repository.findBalance(accountId);
     }
 
+    public List<LedgerEntry> entries(UUID accountId, Long beforeEntryId, int limit) {
+        return repository.findEntriesBefore(accountId, beforeEntryId, limit);
+    }
+
+    @Timed("ledger.post")
     public UUID post(String type, List<Posting> postings) {
         requireValid(postings);
         Map<UUID, Long> deltaByAccount = postings.stream()

@@ -1,5 +1,6 @@
 package com.walletcore.ledger.infrastructure;
 
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.Currency;
 import java.util.LinkedHashMap;
@@ -11,6 +12,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.walletcore.ledger.domain.LedgerEntry;
 import com.walletcore.ledger.domain.Money;
 import com.walletcore.ledger.domain.Posting;
 
@@ -44,6 +46,23 @@ public class LedgerRepository {
                 .param(accountId)
                 .query((rs, row) -> new Money(rs.getLong("balance"), Currency.getInstance(rs.getString("currency"))))
                 .single();
+    }
+
+    public List<LedgerEntry> findEntriesBefore(UUID accountId, Long beforeEntryId, int limit) {
+        long exclusiveUpperBound = beforeEntryId == null ? Long.MAX_VALUE : beforeEntryId;
+        return jdbc.sql("""
+                select e.id, e.transaction_id, t.type, e.amount, e.currency, t.created_at
+                from ledger_entry e join ledger_transaction t on t.id = e.transaction_id
+                where e.account_id = ? and e.id < ?
+                order by e.id desc limit ?""")
+                .params(accountId, exclusiveUpperBound, limit)
+                .query((rs, row) -> new LedgerEntry(
+                        rs.getLong("id"),
+                        rs.getObject("transaction_id", UUID.class),
+                        rs.getString("type"),
+                        new Money(rs.getLong("amount"), Currency.getInstance(rs.getString("currency"))),
+                        rs.getObject("created_at", OffsetDateTime.class).toInstant()))
+                .list();
     }
 
     public Map<UUID, Long> lockBalancesInAccountIdOrder(Collection<UUID> accountIds) {

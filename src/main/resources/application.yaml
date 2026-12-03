@@ -5,3 +5,25 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/walletcore}
     username: ${DB_USER:walletcore}
     password: ${DB_PASSWORD:walletcore}
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+  servlet:
+    multipart:
+      enabled: false
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
+logging:
+  level:
+    org.springframework.web.servlet.PageNotFound: error
+  structured:
+    format:
+      console: ecs
+management:
+  observations:
+    annotations:
+      enabled: true

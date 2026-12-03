@@ -18,6 +18,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -28,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.walletcore.TestPostgres;
 import com.walletcore.ledger.domain.InsufficientFundsException;
+import com.walletcore.ledger.domain.LedgerEntry;
 import com.walletcore.ledger.domain.Money;
 import com.walletcore.ledger.domain.Posting;
 
@@ -46,6 +49,9 @@ class LedgerTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    MeterRegistry meterRegistry;
 
     @Test
     void postMovesMoneyBetweenWalletAccounts() {
@@ -184,6 +190,16 @@ class LedgerTest {
     }
 
     @Test
+    void postIsTimed() {
+        UUID a = open(SAR);
+        long before = postTimerCount();
+
+        fund(a, 100);
+
+        assertThat(postTimerCount()).isEqualTo(before + 1);
+    }
+
+    @Test
     void postOutsideATransactionIsRefused() {
         List<Posting> postings = List.of(posting(UUID.randomUUID(), -1), posting(UUID.randomUUID(), 1));
 
@@ -224,6 +240,58 @@ class LedgerTest {
         assertThat(balance(b)).isEqualTo(sar(10));
     }
 
+    @Test
+    void entriesAreReturnedNewestFirst() {
+        UUID a = open(SAR);
+        UUID first = fund(a, 10);
+        UUID second = fund(a, 20);
+        UUID third = fund(a, 30);
+
+        List<LedgerEntry> entries = entries(a, null, 10);
+
+        assertThat(entries).extracting(LedgerEntry::amount).containsExactly(sar(30), sar(20), sar(10));
+        assertThat(entries).extracting(LedgerEntry::transactionId).containsExactly(third, second, first);
+        assertThat(entries).allSatisfy(entry -> {
+            assertThat(entry.type()).isEqualTo("TEST");
+            assertThat(entry.createdAt()).isNotNull();
+        });
+    }
+
+    @Test
+    void entriesRespectTheLimit() {
+        UUID a = open(SAR);
+        fund(a, 10);
+        fund(a, 20);
+        fund(a, 30);
+
+        assertThat(entries(a, null, 2)).extracting(LedgerEntry::amount).containsExactly(sar(30), sar(20));
+    }
+
+    @Test
+    void entriesContinueBeforeAGivenEntry() {
+        UUID a = open(SAR);
+        fund(a, 10);
+        fund(a, 20);
+        fund(a, 30);
+        long secondEntryId = entries(a, null, 10).get(1).id();
+
+        assertThat(entries(a, secondEntryId, 10)).extracting(LedgerEntry::amount).containsExactly(sar(10));
+    }
+
+    @Test
+    void entriesOfAnotherAccountAreNotReturned() {
+        UUID a = open(SAR);
+        UUID b = open(SAR);
+        fund(a, 10);
+        fund(b, 99);
+
+        assertThat(entries(a, null, 10)).extracting(LedgerEntry::amount).containsExactly(sar(10));
+    }
+
+    private List<LedgerEntry> entries(UUID account, Long beforeEntryId, int limit) {
+        return tx.execute(s -> ledger.entries(account, beforeEntryId, limit));
+    }
+
     private UUID fund(UUID account, long amount) {
         return post(posting(funding(), -amount), posting(account, amount));
     }
@@ -242,6 +310,11 @@ class LedgerTest {
 
     private Money balance(UUID account) {
         return tx.execute(s -> ledger.balance(account));
+    }
+
+    private long postTimerCount() {
+        Timer timer = meterRegistry.find("ledger.post").tag("exception", "none").timer();
+        return timer == null ? 0 : timer.count();
     }
 
     private long entryCount(UUID account) {

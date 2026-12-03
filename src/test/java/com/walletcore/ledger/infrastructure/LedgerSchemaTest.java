@@ -166,6 +166,18 @@ class LedgerSchemaTest {
         assertThat(withBalance).isZero();
     }
 
+    @Test
+    void rejectsEntriesAddedToACommittedTransaction() {
+        UUID a = newAccount("SAR");
+        UUID b = newAccount("SAR");
+        UUID committed = postBalanced(a, b);
+
+        assertThatThrownBy(() -> tx.executeWithoutResult(s -> {
+            newEntry(committed, a, "SAR", 50);
+            newEntry(committed, b, "SAR", -50);
+        })).rootCause().hasMessageContaining("is sealed");
+    }
+
     private UUID postBalanced(UUID debited, UUID credited) {
         return tx.execute(s -> {
             UUID txId = newTransaction();
