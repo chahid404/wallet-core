@@ -323,6 +323,7 @@ class WalletApiTest {
     void wrongContentTypeKeepsStatus415() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.TEXT_PLAIN);
+        headers.set("Idempotency-Key", UUID.randomUUID().toString());
 
         ResponseEntity<JsonNode> response = http.exchange(URI.create(http.getRootUri() + "/v1/wallets"),
                 HttpMethod.POST, new HttpEntity<>("x", headers), JsonNode.class);
@@ -347,6 +348,7 @@ class WalletApiTest {
     void brokenMultipartBodyIsA4xxProblem() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.parseMediaType("multipart/form-data; boundary=xyz"));
+        headers.set("Idempotency-Key", UUID.randomUUID().toString());
 
         ResponseEntity<JsonNode> response = http.exchange(URI.create(http.getRootUri() + "/v1/wallets"),
                 HttpMethod.POST, new HttpEntity<>("--xyz\r\nbroken", headers), JsonNode.class);
@@ -384,6 +386,9 @@ class WalletApiTest {
         HttpHeaders headers = new HttpHeaders();
         if (json != null) {
             headers.setContentType(MediaType.APPLICATION_JSON);
+        }
+        if (method == HttpMethod.POST) {
+            headers.set("Idempotency-Key", UUID.randomUUID().toString());
         }
         return http.exchange(URI.create(http.getRootUri() + path), method, new HttpEntity<>(json, headers),
                 JsonNode.class);

@@ -18,7 +18,11 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.walletcore.api.idempotency.InvalidIdempotencyKeyException;
+import com.walletcore.api.idempotency.RequestTooLargeException;
 import com.walletcore.api.statement.InvalidCursorException;
+import com.walletcore.idempotency.domain.IdempotencyKeyReuseException;
+import com.walletcore.idempotency.domain.RequestInProgressException;
 import com.walletcore.ledger.domain.InsufficientFundsException;
 import com.walletcore.wallet.domain.CurrencyMismatchException;
 import com.walletcore.wallet.domain.SameWalletTransferException;
@@ -67,6 +71,30 @@ class ProblemResponses extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> invalidCursor() {
         return problem(HttpStatus.BAD_REQUEST, INVALID_REQUEST_SLUG, INVALID_REQUEST_TITLE,
                 "The statement cursor is not valid.");
+    }
+
+    @ExceptionHandler(InvalidIdempotencyKeyException.class)
+    ResponseEntity<ProblemDetail> invalidIdempotencyKey() {
+        return problem(HttpStatus.BAD_REQUEST, INVALID_REQUEST_SLUG, INVALID_REQUEST_TITLE,
+                "The Idempotency-Key header is required: 1 to 255 visible ASCII characters.");
+    }
+
+    @ExceptionHandler(IdempotencyKeyReuseException.class)
+    ResponseEntity<ProblemDetail> idempotencyKeyReuse() {
+        return problem(HttpStatus.UNPROCESSABLE_ENTITY, "idempotency-key-reuse", "Idempotency key reuse",
+                "This idempotency key was already used with a different request.");
+    }
+
+    @ExceptionHandler(RequestInProgressException.class)
+    ResponseEntity<ProblemDetail> requestInProgress() {
+        return problem(HttpStatus.CONFLICT, "request-in-progress", "Request in progress",
+                "A request with this idempotency key is still being processed. Retry later.");
+    }
+
+    @ExceptionHandler(RequestTooLargeException.class)
+    ResponseEntity<ProblemDetail> requestTooLarge() {
+        return problem(HttpStatus.PAYLOAD_TOO_LARGE, "request-too-large", "Request too large",
+                "The request body is larger than 16384 bytes.");
     }
 
     @ExceptionHandler(Exception.class)

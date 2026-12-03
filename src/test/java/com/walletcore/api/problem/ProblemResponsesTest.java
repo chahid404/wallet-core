@@ -25,4 +25,15 @@ class ProblemResponsesTest {
         assertThat(problem.getDetail()).isEqualTo("The server could not process the request.");
         assertThat(problem.toString()).doesNotContain("secret-detail");
     }
+
+    @Test
+    void requestInProgressIs409() {
+        ResponseEntity<ProblemDetail> response = new ProblemResponses().requestInProgress();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().getType().toString()).isEqualTo("urn:wallet-core:problem:request-in-progress");
+        assertThat(response.getBody().getTitle()).isEqualTo("Request in progress");
+        assertThat(response.getBody().getDetail())
+                .isEqualTo("A request with this idempotency key is still being processed. Retry later.");
+    }
 }
