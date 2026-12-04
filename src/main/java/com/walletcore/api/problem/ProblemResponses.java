@@ -24,7 +24,10 @@ import com.walletcore.api.statement.InvalidCursorException;
 import com.walletcore.idempotency.domain.IdempotencyKeyReuseException;
 import com.walletcore.idempotency.domain.RequestInProgressException;
 import com.walletcore.ledger.domain.InsufficientFundsException;
+import com.walletcore.wallet.domain.CaptureExceedsHoldException;
 import com.walletcore.wallet.domain.CurrencyMismatchException;
+import com.walletcore.wallet.domain.HoldNotFoundException;
+import com.walletcore.wallet.domain.HoldStateConflictException;
 import com.walletcore.wallet.domain.SameWalletTransferException;
 import com.walletcore.wallet.domain.UnsupportedCurrencyException;
 import com.walletcore.wallet.domain.WalletNotFoundException;
@@ -41,6 +44,25 @@ class ProblemResponses extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> walletNotFound() {
         return problem(HttpStatus.NOT_FOUND, "wallet-not-found", "Wallet not found",
                 "No wallet exists with the given id.");
+    }
+
+    @ExceptionHandler(HoldNotFoundException.class)
+    ResponseEntity<ProblemDetail> holdNotFound() {
+        return problem(HttpStatus.NOT_FOUND, "hold-not-found", "Hold not found",
+                "No hold exists with the given id.");
+    }
+
+    @ExceptionHandler(HoldStateConflictException.class)
+    ResponseEntity<ProblemDetail> holdStateConflict(HoldStateConflictException exception) {
+        return problem(HttpStatus.CONFLICT, "hold-state-conflict", "Hold state conflict",
+                "Hold " + exception.holdId() + " does not allow this operation: its status is "
+                        + exception.status() + " or it has expired.");
+    }
+
+    @ExceptionHandler(CaptureExceedsHoldException.class)
+    ResponseEntity<ProblemDetail> captureExceedsHold() {
+        return problem(HttpStatus.UNPROCESSABLE_ENTITY, "capture-exceeds-hold", "Capture exceeds hold",
+                "The capture amount is above the amount of the hold.");
     }
 
     @ExceptionHandler(InsufficientFundsException.class)

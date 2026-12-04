@@ -7,11 +7,14 @@ import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 public final class TestPostgres {
 
     public static final PostgreSQLContainer<?> CONTAINER = new PostgreSQLContainer<>("postgres:17-alpine");
+
+    private static final TestClock CLOCK = new TestClock();
 
     private static final DataSource DATA_SOURCE;
 
@@ -37,6 +40,12 @@ public final class TestPostgres {
         @ServiceConnection
         PostgreSQLContainer<?> postgres() {
             return CONTAINER;
+        }
+
+        @Bean
+        @Primary
+        TestClock testClock() {
+            return CLOCK;
         }
     }
 }

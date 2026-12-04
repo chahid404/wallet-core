@@ -3,6 +3,7 @@ package com.walletcore.ledger.infrastructure;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.Currency;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,13 +40,18 @@ public class LedgerRepository {
                 .optional();
     }
 
-    public Money findBalance(UUID accountId) {
-        return jdbc.sql("""
-                select b.balance, a.currency from account_balance b join account a on a.id = b.account_id
-                where b.account_id = ?""")
-                .param(accountId)
-                .query((rs, row) -> new Money(rs.getLong("balance"), Currency.getInstance(rs.getString("currency"))))
-                .single();
+    public Map<UUID, Money> findBalances(Collection<UUID> accountIds) {
+        Map<UUID, Money> balanceByAccount = new HashMap<>();
+        jdbc.sql("""
+                select b.account_id, b.balance, a.currency
+                from account_balance b join account a on a.id = b.account_id
+                where b.account_id = any(?)""")
+                .param(accountIds.toArray(UUID[]::new))
+                .query(rs -> {
+                    balanceByAccount.put(rs.getObject("account_id", UUID.class),
+                            new Money(rs.getLong("balance"), Currency.getInstance(rs.getString("currency"))));
+                });
+        return balanceByAccount;
     }
 
     public List<LedgerEntry> findEntriesBefore(UUID accountId, Long beforeEntryId, int limit) {

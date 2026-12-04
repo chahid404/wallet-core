@@ -78,7 +78,7 @@ class LedgerInvariantsPropertyTest {
 
         long sumOfBalances = 0;
         for (UUID account : accounts) {
-            long stored = tx.execute(s -> ledger.balance(account)).minorUnits();
+            long stored = tx.execute(s -> ledger.balances(List.of(account)).get(account)).minorUnits();
             long sumOfEntries = jdbc.sql("select coalesce(sum(amount), 0) from ledger_entry where account_id = ?")
                     .param(account).query(Long.class).single();
             assertThat(stored).isEqualTo(sumOfEntries).isNotNegative();

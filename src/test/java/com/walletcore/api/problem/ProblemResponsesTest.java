@@ -2,6 +2,8 @@ package com.walletcore.api.problem;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -10,6 +12,9 @@ import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.context.request.ServletWebRequest;
+
+import com.walletcore.wallet.domain.HoldStateConflictException;
+import com.walletcore.wallet.domain.HoldStatus;
 
 class ProblemResponsesTest {
 
@@ -35,5 +40,37 @@ class ProblemResponsesTest {
         assertThat(response.getBody().getTitle()).isEqualTo("Request in progress");
         assertThat(response.getBody().getDetail())
                 .isEqualTo("A request with this idempotency key is still being processed. Retry later.");
+    }
+
+    @Test
+    void holdNotFoundIs404() {
+        ResponseEntity<ProblemDetail> response = new ProblemResponses().holdNotFound();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody().getType().toString()).isEqualTo("urn:wallet-core:problem:hold-not-found");
+        assertThat(response.getBody().getTitle()).isEqualTo("Hold not found");
+    }
+
+    @Test
+    void holdStateConflictIs409AndNamesTheHoldAndItsStatus() {
+        UUID holdId = UUID.randomUUID();
+
+        ResponseEntity<ProblemDetail> response = new ProblemResponses()
+                .holdStateConflict(new HoldStateConflictException(holdId, HoldStatus.RELEASED));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().getType().toString()).isEqualTo("urn:wallet-core:problem:hold-state-conflict");
+        assertThat(response.getBody().getTitle()).isEqualTo("Hold state conflict");
+        assertThat(response.getBody().getDetail()).isEqualTo("Hold " + holdId
+                + " does not allow this operation: its status is RELEASED or it has expired.");
+    }
+
+    @Test
+    void captureExceedsHoldIs422() {
+        ResponseEntity<ProblemDetail> response = new ProblemResponses().captureExceedsHold();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(response.getBody().getType().toString()).isEqualTo("urn:wallet-core:problem:capture-exceeds-hold");
+        assertThat(response.getBody().getTitle()).isEqualTo("Capture exceeds hold");
     }
 }

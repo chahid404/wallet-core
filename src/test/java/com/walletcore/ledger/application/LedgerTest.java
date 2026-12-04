@@ -66,6 +66,18 @@ class LedgerTest {
     }
 
     @Test
+    void balancesReturnsEveryKnownAccountAndSkipsUnknownOnes() {
+        UUID a = open(SAR);
+        UUID b = open(SAR);
+        fund(a, 40);
+        UUID unknown = UUID.randomUUID();
+
+        Map<UUID, Money> balances = tx.execute(s -> ledger.balances(List.of(a, b, unknown)));
+
+        assertThat(balances).containsOnlyKeys(a, b).containsEntry(a, sar(40)).containsEntry(b, sar(0));
+    }
+
+    @Test
     void storedBalanceEqualsSumOfEntries() {
         UUID a = open(SAR);
         UUID b = open(SAR);
@@ -309,7 +321,7 @@ class LedgerTest {
     }
 
     private Money balance(UUID account) {
-        return tx.execute(s -> ledger.balance(account));
+        return tx.execute(s -> ledger.balances(List.of(account)).get(account));
     }
 
     private long postTimerCount() {

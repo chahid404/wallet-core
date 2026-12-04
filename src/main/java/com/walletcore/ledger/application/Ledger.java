@@ -1,5 +1,6 @@
 package com.walletcore.ledger.application;
 
+import java.util.Collection;
 import java.util.Currency;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,8 +41,8 @@ public class Ledger {
                         "System account " + code + " in " + currency + " is not seeded"));
     }
 
-    public Money balance(UUID accountId) {
-        return repository.findBalance(accountId);
+    public Map<UUID, Money> balances(Collection<UUID> accountIds) {
+        return repository.findBalances(accountIds);
     }
 
     public List<LedgerEntry> entries(UUID accountId, Long beforeEntryId, int limit) {

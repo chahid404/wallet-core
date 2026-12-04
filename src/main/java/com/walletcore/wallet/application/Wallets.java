@@ -2,6 +2,7 @@ package com.walletcore.wallet.application;
 
 import java.util.Currency;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -51,9 +52,10 @@ public class Wallets {
     @Transactional(readOnly = true)
     public WalletBalances get(UUID walletId) {
         Wallet wallet = findOrThrow(walletId);
+        Map<UUID, Money> balances = ledger.balances(List.of(wallet.availableAccountId(), wallet.heldAccountId()));
         return new WalletBalances(wallet,
-                ledger.balance(wallet.availableAccountId()),
-                ledger.balance(wallet.heldAccountId()));
+                balances.get(wallet.availableAccountId()),
+                balances.get(wallet.heldAccountId()));
     }
 
     @Transactional(readOnly = true)
