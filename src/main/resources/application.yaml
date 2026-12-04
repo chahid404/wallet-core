@@ -5,10 +5,21 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/walletcore}
     username: ${DB_USER:walletcore}
     password: ${DB_PASSWORD:walletcore}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      auto-offset-reset: earliest
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
   task:
     scheduling:
       pool:
-        size: 3
+        size: 4
   mvc:
     formcontent:
       filter:
@@ -34,6 +45,10 @@ management:
   observations:
     annotations:
       enabled: true
+outbox:
+  relay-interval: 500ms
+reporting:
+  retry-interval: 2s
 payouts:
   worker-interval: 1s
   reconciliation-interval: 30s

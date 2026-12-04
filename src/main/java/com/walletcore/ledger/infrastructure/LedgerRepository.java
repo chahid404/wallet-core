@@ -1,5 +1,6 @@
 package com.walletcore.ledger.infrastructure;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.Currency;
@@ -83,15 +84,17 @@ public class LedgerRepository {
         return balanceByAccount;
     }
 
-    public void insertTransaction(UUID transactionId, String type, List<Posting> postings) {
-        jdbc.sql("insert into ledger_transaction (id, type) values (?, ?)")
-                .params(transactionId, type).update();
+    public Instant insertTransaction(UUID transactionId, String type, List<Posting> postings) {
+        Instant createdAt = jdbc.sql("insert into ledger_transaction (id, type) values (?, ?) returning created_at")
+                .params(transactionId, type)
+                .query(OffsetDateTime.class).single().toInstant();
         for (Posting posting : postings) {
             jdbc.sql("insert into ledger_entry (transaction_id, account_id, currency, amount) values (?, ?, ?, ?)")
                     .params(transactionId, posting.accountId(),
                             posting.amount().currency().getCurrencyCode(), posting.amount().minorUnits())
                     .update();
         }
+        return createdAt;
     }
 
     public void updateBalance(UUID accountId, long balance) {

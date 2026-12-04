@@ -1,5 +1,6 @@
 package com.walletcore.ledger.application;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Currency;
 import java.util.LinkedHashMap;
@@ -15,18 +16,22 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.walletcore.ledger.domain.InsufficientFundsException;
 import com.walletcore.ledger.domain.LedgerEntry;
+import com.walletcore.ledger.domain.LedgerTransactionPosted;
 import com.walletcore.ledger.domain.Money;
 import com.walletcore.ledger.domain.Posting;
 import com.walletcore.ledger.infrastructure.LedgerRepository;
+import com.walletcore.outbox.application.Outbox;
 
 @Transactional(propagation = Propagation.MANDATORY)
 @Service
 public class Ledger {
 
     private final LedgerRepository repository;
+    private final Outbox outbox;
 
-    public Ledger(LedgerRepository repository) {
+    public Ledger(LedgerRepository repository, Outbox outbox) {
         this.repository = repository;
+        this.outbox = outbox;
     }
 
     public UUID openAccount(Currency currency) {
@@ -66,9 +71,18 @@ public class Ledger {
         });
 
         UUID transactionId = UUID.randomUUID();
-        repository.insertTransaction(transactionId, type, postings);
+        Instant createdAt = repository.insertTransaction(transactionId, type, postings);
         newBalances.forEach(repository::updateBalance);
+        outbox.append(LedgerTransactionPosted.TOPIC, transactionId.toString(),
+                new LedgerTransactionPosted(transactionId, type, createdAt, entriesOf(postings)));
         return transactionId;
+    }
+
+    private static List<LedgerTransactionPosted.Entry> entriesOf(List<Posting> postings) {
+        return postings.stream()
+                .map(p -> new LedgerTransactionPosted.Entry(
+                        p.accountId(), p.amount().minorUnits(), p.amount().currency().getCurrencyCode()))
+                .toList();
     }
 
     private static void requireValid(List<Posting> postings) {

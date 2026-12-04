@@ -12,7 +12,6 @@ import com.walletcore.ledger.domain.Money;
 import com.walletcore.ledger.domain.Posting;
 import com.walletcore.payout.domain.Payout;
 import com.walletcore.payout.domain.PayoutNotFoundException;
-import com.walletcore.payout.domain.PayoutStatus;
 import com.walletcore.payout.infrastructure.PayoutRepository;
 import com.walletcore.wallet.application.Wallets;
 import com.walletcore.wallet.domain.CurrencyMismatchException;
@@ -29,11 +28,11 @@ public class Payouts {
     private final PayoutRepository payoutRepository;
     private final Wallets wallets;
     private final Ledger ledger;
-    private final PayoutTransitionCounter transitions;
+    private final PayoutTransitions transitions;
     private final Clock clock;
 
     public Payouts(PayoutRepository payoutRepository, Wallets wallets, Ledger ledger,
-            PayoutTransitionCounter transitions, Clock clock) {
+            PayoutTransitions transitions, Clock clock) {
         this.payoutRepository = payoutRepository;
         this.wallets = wallets;
         this.ledger = ledger;
@@ -52,7 +51,7 @@ public class Payouts {
                 new Posting(wallet.availableAccountId(), amount.negate()),
                 new Posting(ledger.systemAccount(PAYOUT_CLEARING_ACCOUNT_CODE, wallet.currency()), amount)));
         payoutRepository.insert(payout);
-        transitions.countAfterCommit(PayoutStatus.REQUESTED);
+        transitions.record(null, payout);
         return payout;
     }
 
@@ -67,7 +66,7 @@ public class Payouts {
                 new Posting(ledger.systemAccount(BANK_ACCOUNT_CODE, amount.currency()), amount.negate()),
                 new Posting(wallet.availableAccountId(), amount)));
         payoutRepository.update(reversed);
-        transitions.countAfterCommit(PayoutStatus.REVERSED);
+        transitions.record(payout.status(), reversed);
         return reversed;
     }
 

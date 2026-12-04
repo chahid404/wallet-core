@@ -45,12 +45,12 @@ public class PayoutProcessor {
     private final BankClient bank;
     private final Clock clock;
     private final TransactionTemplate transactions;
-    private final PayoutTransitionCounter transitions;
+    private final PayoutTransitions transitions;
     private final Duration reconciliationThreshold;
     private final RetryPolicy retryPolicy;
 
     public PayoutProcessor(PayoutRepository payoutRepository, Wallets wallets, Ledger ledger, BankClient bank,
-            Clock clock, PlatformTransactionManager transactionManager, PayoutTransitionCounter transitions,
+            Clock clock, PlatformTransactionManager transactionManager, PayoutTransitions transitions,
             @Value("${payouts.reconciliation-threshold}") Duration reconciliationThreshold,
             @Value("${payouts.max-attempts}") int maxAttempts,
             @Value("${payouts.retry-base-delay}") Duration retryBaseDelay,
@@ -126,7 +126,7 @@ public class PayoutProcessor {
         return payoutRepository.findOneDueForUpdateSkippingLocked(PayoutStatus.REQUESTED, now).map(due -> {
             Payout claimed = due.claim(now, now.plus(reconciliationThreshold));
             payoutRepository.update(claimed);
-            transitions.countAfterCommit(PayoutStatus.PROCESSING);
+            transitions.record(due.status(), claimed);
             return claimed;
         });
     }
@@ -156,12 +156,13 @@ public class PayoutProcessor {
             reportPaidAnswerThatCannotSettle(paidAttempt, current);
             return;
         }
-        payoutRepository.update(current.settle(clock.instant()));
+        Payout settled = current.settle(clock.instant());
+        payoutRepository.update(settled);
         Money amount = current.amount();
         ledger.post(SETTLEMENT_TYPE, List.of(
                 new Posting(ledger.systemAccount(PAYOUT_CLEARING_ACCOUNT_CODE, amount.currency()), amount.negate()),
                 new Posting(ledger.systemAccount(BANK_ACCOUNT_CODE, amount.currency()), amount)));
-        transitions.countAfterCommit(PayoutStatus.SETTLED);
+        transitions.record(current.status(), settled);
     }
 
     private void failAndRefund(Payout claimed, PayoutFailureReason reason) {
@@ -174,7 +175,7 @@ public class PayoutProcessor {
         ledger.post(REFUND_TYPE, List.of(
                 new Posting(ledger.systemAccount(PAYOUT_CLEARING_ACCOUNT_CODE, amount.currency()), amount.negate()),
                 new Posting(wallet.availableAccountId(), amount)));
-        transitions.countAfterCommit(PayoutStatus.FAILED);
+        transitions.record(claimed.status(), failed);
     }
 
     private void retryOrFailAndRefund(Payout claimed) {
@@ -186,7 +187,7 @@ public class PayoutProcessor {
         Duration backoff = retryPolicy.delayAfter(claimed.attempts(), ThreadLocalRandom.current().nextDouble());
         Payout retry = claimed.retryAt(now.plus(backoff), now);
         if (storeIfStillClaimed(retry, claimed)) {
-            transitions.countAfterCommit(PayoutStatus.REQUESTED);
+            transitions.record(claimed.status(), retry);
         }
     }
 

@@ -18,7 +18,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.walletcore.TestPostgres;
 
-@SpringBootTest(properties = {"spring.config.location=classpath:/application.yaml", "payouts.jobs-enabled=false"})
+@SpringBootTest(properties = {"spring.config.location=classpath:/application.yaml", "payouts.jobs-enabled=false",
+        "outbox.relay-enabled=false", "reporting.consumer-enabled=false", "spring.kafka.admin.auto-create=false"})
 @Import(TestPostgres.Config.class)
 class ExpiryJobRunsWithProductionConfigurationTest {
 

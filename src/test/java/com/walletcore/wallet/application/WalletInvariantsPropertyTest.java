@@ -16,12 +16,16 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.walletcore.TestClock;
 import com.walletcore.TestPostgres;
 import com.walletcore.ledger.application.Ledger;
 import com.walletcore.ledger.domain.InsufficientFundsException;
 import com.walletcore.ledger.domain.Money;
 import com.walletcore.ledger.infrastructure.LedgerRepository;
+import com.walletcore.outbox.application.Outbox;
+import com.walletcore.outbox.infrastructure.OutboxRepository;
 import com.walletcore.wallet.domain.CaptureExceedsHoldException;
 import com.walletcore.wallet.domain.Hold;
 import com.walletcore.wallet.domain.HoldStateConflictException;
@@ -55,7 +59,9 @@ class WalletInvariantsPropertyTest {
     private final JdbcClient jdbc = JdbcClient.create(DATA_SOURCE);
     private final TransactionTemplate tx = new TransactionTemplate(new DataSourceTransactionManager(DATA_SOURCE));
     private final TestClock clock = new TestClock();
-    private final Ledger ledger = new Ledger(new LedgerRepository(jdbc));
+    private final Ledger ledger = new Ledger(new LedgerRepository(jdbc),
+            new Outbox(new OutboxRepository(jdbc), JsonMapper.builder().findAndAddModules()
+                    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build()));
     private final WalletRepository walletRepository = new WalletRepository(jdbc);
     private final Wallets wallets = new Wallets(walletRepository, ledger);
     private final Holds holds = new Holds(new HoldRepository(jdbc), walletRepository, ledger, clock, TTL);

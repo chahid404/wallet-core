@@ -20,12 +20,16 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.walletcore.TestClock;
 import com.walletcore.TestPostgres;
 import com.walletcore.ledger.application.Ledger;
 import com.walletcore.ledger.domain.InsufficientFundsException;
 import com.walletcore.ledger.domain.Money;
 import com.walletcore.ledger.infrastructure.LedgerRepository;
+import com.walletcore.outbox.application.Outbox;
+import com.walletcore.outbox.infrastructure.OutboxRepository;
 import com.walletcore.payout.domain.BankPaymentStatus;
 import com.walletcore.payout.domain.BankSubmitOutcome;
 import com.walletcore.payout.domain.Payout;
@@ -77,10 +81,12 @@ class PayoutInvariantsPropertyTest {
     private final TransactionTemplate tx = new TransactionTemplate(transactionManager);
     private final TestClock clock = new TestClock();
     private final ScriptedBank bank = new ScriptedBank();
-    private final Ledger ledger = new Ledger(new LedgerRepository(jdbc));
+    private final Outbox outbox = new Outbox(new OutboxRepository(jdbc), JsonMapper.builder().findAndAddModules()
+                    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build());
+    private final Ledger ledger = new Ledger(new LedgerRepository(jdbc), outbox);
     private final Wallets wallets = new Wallets(new WalletRepository(jdbc), ledger);
     private final PayoutRepository payoutRepository = new PayoutRepository(jdbc);
-    private final PayoutTransitionCounter transitions = new PayoutTransitionCounter(new SimpleMeterRegistry());
+    private final PayoutTransitions transitions = new PayoutTransitions(outbox, new SimpleMeterRegistry());
     private final Payouts payouts = new Payouts(payoutRepository, wallets, ledger, transitions, clock);
     private final PayoutProcessor processor = new PayoutProcessor(payoutRepository, wallets, ledger, bank, clock,
             transactionManager, transitions, RECONCILIATION_THRESHOLD, MAX_ATTEMPTS, BASE_DELAY, MAX_DELAY,
