@@ -24,6 +24,8 @@ import com.walletcore.api.statement.InvalidCursorException;
 import com.walletcore.idempotency.domain.IdempotencyKeyReuseException;
 import com.walletcore.idempotency.domain.RequestInProgressException;
 import com.walletcore.ledger.domain.InsufficientFundsException;
+import com.walletcore.payout.domain.PayoutNotFoundException;
+import com.walletcore.payout.domain.PayoutStateConflictException;
 import com.walletcore.wallet.domain.CaptureExceedsHoldException;
 import com.walletcore.wallet.domain.CurrencyMismatchException;
 import com.walletcore.wallet.domain.HoldNotFoundException;
@@ -57,6 +59,19 @@ class ProblemResponses extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.CONFLICT, "hold-state-conflict", "Hold state conflict",
                 "Hold " + exception.holdId() + " does not allow this operation: its status is "
                         + exception.status() + " or it has expired.");
+    }
+
+    @ExceptionHandler(PayoutNotFoundException.class)
+    ResponseEntity<ProblemDetail> payoutNotFound() {
+        return problem(HttpStatus.NOT_FOUND, "payout-not-found", "Payout not found",
+                "No payout exists with the given id.");
+    }
+
+    @ExceptionHandler(PayoutStateConflictException.class)
+    ResponseEntity<ProblemDetail> payoutStateConflict(PayoutStateConflictException exception) {
+        return problem(HttpStatus.CONFLICT, "payout-state-conflict", "Payout state conflict",
+                "Payout " + exception.payoutId() + " does not allow this operation: its status is "
+                        + exception.status() + ".");
     }
 
     @ExceptionHandler(CaptureExceedsHoldException.class)

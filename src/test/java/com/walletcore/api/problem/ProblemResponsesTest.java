@@ -13,6 +13,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.context.request.ServletWebRequest;
 
+import com.walletcore.payout.domain.PayoutStateConflictException;
+import com.walletcore.payout.domain.PayoutStatus;
 import com.walletcore.wallet.domain.HoldStateConflictException;
 import com.walletcore.wallet.domain.HoldStatus;
 
@@ -63,6 +65,29 @@ class ProblemResponsesTest {
         assertThat(response.getBody().getTitle()).isEqualTo("Hold state conflict");
         assertThat(response.getBody().getDetail()).isEqualTo("Hold " + holdId
                 + " does not allow this operation: its status is RELEASED or it has expired.");
+    }
+
+    @Test
+    void payoutNotFoundIs404() {
+        ResponseEntity<ProblemDetail> response = new ProblemResponses().payoutNotFound();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody().getType().toString()).isEqualTo("urn:wallet-core:problem:payout-not-found");
+        assertThat(response.getBody().getTitle()).isEqualTo("Payout not found");
+    }
+
+    @Test
+    void payoutStateConflictIs409AndNamesThePayoutAndItsStatus() {
+        UUID payoutId = UUID.randomUUID();
+
+        ResponseEntity<ProblemDetail> response = new ProblemResponses()
+                .payoutStateConflict(new PayoutStateConflictException(payoutId, PayoutStatus.FAILED));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().getType().toString()).isEqualTo("urn:wallet-core:problem:payout-state-conflict");
+        assertThat(response.getBody().getTitle()).isEqualTo("Payout state conflict");
+        assertThat(response.getBody().getDetail()).isEqualTo("Payout " + payoutId
+                + " does not allow this operation: its status is FAILED.");
     }
 
     @Test

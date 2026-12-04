@@ -5,6 +5,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/walletcore}
     username: ${DB_USER:walletcore}
     password: ${DB_PASSWORD:walletcore}
+  task:
+    scheduling:
+      pool:
+        size: 3
   mvc:
     formcontent:
       filter:
@@ -30,3 +34,17 @@ management:
   observations:
     annotations:
       enabled: true
+payouts:
+  worker-interval: 1s
+  reconciliation-interval: 30s
+  reconciliation-threshold: 2m
+  max-attempts: 5
+  retry-base-delay: 2s
+  retry-max-delay: 5m
+  retry-jitter-ratio: 0.2
+  mock-bank:
+    seed: 42
+    timeout-rate: 0.05
+    processed-before-timeout-rate: 0.5
+    temporary-failure-rate: 0.10
+    rejection-rate: 0.05

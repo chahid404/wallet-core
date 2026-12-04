@@ -51,7 +51,7 @@ public class Wallets {
 
     @Transactional(readOnly = true)
     public WalletBalances get(UUID walletId) {
-        Wallet wallet = findOrThrow(walletId);
+        Wallet wallet = find(walletId);
         Map<UUID, Money> balances = ledger.balances(List.of(wallet.availableAccountId(), wallet.heldAccountId()));
         return new WalletBalances(wallet,
                 balances.get(wallet.availableAccountId()),
@@ -61,7 +61,7 @@ public class Wallets {
     @Transactional(readOnly = true)
     public StatementPage statement(UUID walletId, Long beforeEntryId, int limit) {
         requirePageSizeInRange(limit);
-        Wallet wallet = findOrThrow(walletId);
+        Wallet wallet = find(walletId);
         List<LedgerEntry> entriesPlusOneLookahead =
                 ledger.entries(wallet.availableAccountId(), beforeEntryId, limit + 1);
         boolean hasFurtherPage = entriesPlusOneLookahead.size() > limit;
@@ -73,7 +73,7 @@ public class Wallets {
 
     @Transactional
     public UUID topUp(UUID walletId, Money amount) {
-        Wallet wallet = findOrThrow(walletId);
+        Wallet wallet = find(walletId);
         requireCurrencyMatch(wallet, amount);
         requirePositive(amount);
         UUID fundingAccountId = ledger.systemAccount(FUNDING_ACCOUNT_CODE, wallet.currency());
@@ -84,8 +84,8 @@ public class Wallets {
 
     @Transactional
     public UUID transfer(UUID sourceWalletId, UUID destinationWalletId, Money amount) {
-        Wallet source = findOrThrow(sourceWalletId);
-        Wallet destination = findOrThrow(destinationWalletId);
+        Wallet source = find(sourceWalletId);
+        Wallet destination = find(destinationWalletId);
         if (sourceWalletId.equals(destinationWalletId)) {
             throw new SameWalletTransferException(sourceWalletId);
         }
@@ -97,7 +97,8 @@ public class Wallets {
                 new Posting(destination.availableAccountId(), amount)));
     }
 
-    private Wallet findOrThrow(UUID walletId) {
+    @Transactional(readOnly = true)
+    public Wallet find(UUID walletId) {
         return walletRepository.find(walletId).orElseThrow(() -> new WalletNotFoundException(walletId));
     }
 
