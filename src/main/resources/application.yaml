@@ -42,6 +42,10 @@ logging:
     format:
       console: ecs
 management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
   observations:
     annotations:
       enabled: true
