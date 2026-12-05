@@ -39,26 +39,37 @@ minor units (SAR halalas). There is no `float` or `double` near money.
 ## How the parts fit
 
 ```mermaid
-flowchart LR
-    client([Client]) -->|HTTP| api[api]
+flowchart TB
+    client([Client])
+
+    subgraph app["wallet-core: one Spring Boot application"]
+        api["api<br/>HTTP adapter, problem responses"]
+        idempotency["idempotency<br/>Replay by key"]
+        wallet["wallet<br/>Transfers and holds"]
+        payout["payout<br/>Worker, retries, reconciliation"]
+        ledger["ledger<br/>Double-entry, locked balances"]
+        outbox["outbox<br/>Events in the same transaction"]
+        reporting["reporting<br/>Idempotent consumer"]
+    end
+
+    bank([Mock bank])
+    kafka{{Kafka}}
+    db[(PostgreSQL)]
+
+    client -->|HTTP| api
     api --> idempotency
-    api -->|domain types| ledger
     api --> wallet
     api --> payout
-    wallet --> ledger
+    api -.->|money types| ledger
     payout --> wallet
+    wallet --> ledger
     payout --> ledger
-    payout -->|submit, status| bank([Mock bank])
     ledger --> outbox
     payout --> outbox
-    idempotency --> db[(PostgreSQL)]
-    wallet --> db
-    payout --> db
-    ledger --> db
-    outbox --> db
-    outbox -->|relay, at least once| kafka{{Kafka}}
+    payout -->|submit, status| bank
+    outbox -->|relay, at least once| kafka
     kafka --> reporting
-    reporting --> db
+    app -->|every module| db
 ```
 
 One deployable, one database. Each business module has `domain`,
