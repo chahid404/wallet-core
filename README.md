@@ -43,13 +43,13 @@ flowchart TB
     client([Client])
 
     subgraph app["wallet-core: one Spring Boot application"]
-        api["api<br/>HTTP adapter, problem responses"]
+        api["api<br/>HTTP adapter<br/>Problem JSON"]
         idempotency["idempotency<br/>Replay by key"]
-        wallet["wallet<br/>Transfers and holds"]
-        payout["payout<br/>Worker, retries, reconciliation"]
-        ledger["ledger<br/>Double-entry, locked balances"]
-        outbox["outbox<br/>Events in the same transaction"]
-        reporting["reporting<br/>Idempotent consumer"]
+        wallet["wallet<br/>Transfers<br/>and holds"]
+        payout["payout<br/>Worker, retries<br/>Reconciliation"]
+        ledger["ledger<br/>Double-entry<br/>Locked rows"]
+        outbox["outbox<br/>Events commit<br/>with the money"]
+        reporting["reporting<br/>Idempotent<br/>consumer"]
     end
 
     bank([Mock bank])
